@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profesionální Hlásič MHD (Skladač Audia)</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: #334155;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; }
+        .app { width: 100%; max-width: 800px; background: var(--card); border-radius: 12px; padding: 24px; border: 1px solid var(--border); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); }
+        
+        h1 { font-size: 1.6rem; margin-bottom: 8px; color: #fff; display: flex; align-items: center; gap: 10px; }
+        p.subtitle { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 20px; }
+
+        .section { background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .section-title { font-size: 0.95rem; font-weight: 700; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        select, input[type="text"] { width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 6px; color: #fff; font-size: 0.95rem; margin-bottom: 10px; }
+
+        .file-box { border: 2px dashed var(--border); border-radius: 8px; padding: 15px; text-align: center; cursor: pointer; transition: 0.2s; background: rgba(255,255,255,0.02); }
+        .file-box:hover { border-color: var(--accent); background: rgba(16,185,129,0.05); }
+        input[type="file"] { display: none; }
+
+        .sequence-builder { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+        .slot { display: flex; gap: 10px; align-items: center; background: #0f172a; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .slot-title { font-size: 0.85rem; width: 130px; font-weight: bold; color: var(--text-dim); }
+        .slot select, .slot input { margin-bottom: 0; }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        button { flex: 1; padding: 12px 18px; border: none; border-radius: 6px; font-weight: 600; font-size: 1rem; cursor: pointer; transition: 0.2s; }
+        .btn-play { background: var(--accent); color: #000; }
+        .btn-play:hover { background: var(--accent-hover); }
+        .btn-export { background: #3b82f6; color: #fff; }
+        .btn-export:hover { background: #2563eb; }
+
+        .playlist { font-family: monospace; font-size: 0.85rem; background: #000; padding: 10px; border-radius: 6px; color: #34d399; margin-top: 10px; height: 70px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <h1>📢 Palubní Hlásič MHD</h1>
+    <p class="subtitle">Skladač reálných zvukových vzorků (OMSI 2 / DPO / INISS / Adam 293)</p>
+
+    <!-- PROFIL HLASU -->
+    <div class="section">
+        <div class="section-title">1. Výběr Hlasového Profilu & Znělky</div>
+        <select id="voicePreset" onchange="loadPreset()">
+            <option value="adam293">Adam (Linka 293 - Bohumín / Hlučínsko)</option>
+            <option value="dpo">DPO Ostrava (SPOILER / Ostrava style)</option>
+            <option value="opava">MDPO Opava (Gong + Zastávky)</option>
+            <option value="iniss_kacena">INISS - Kačena (Nádraží / Zastávky)</option>
+            <option value="dpp_vladislav">DPP Praha - Vladislav / Hazdrová</option>
+            <option value="custom">Vlastní balíček zvuků...</option>
+        </select>
+
+        <label class="file-box" for="audioFiles">
+            📁 <b>Nahrát vlastní MP3/WAV soubory zastávek a znělek</b><br>
+            <span style="font-size: 0.8rem; color: var(--text-dim);">Vyber více souborů z počítače nebo OMSI 2 složky</span>
+        </label>
+        <input type="file" id="audioFiles" multiple accept="audio/*" onchange="handleFileUpload(event)">
+    </div>
+
+    <!-- SKLADAČ SEKVENCE -->
+    <div class="section">
+        <div class="section-title">2. Skladač Hlášení (Poradí Zvuků)</div>
+        <div class="sequence-builder">
+            <div class="slot">
+                <span class="slot-title">1. Znělka / Gong:</span>
+                <select id="slot_chime">
+                    <option value="gong_opava">Gong Opava (2 tóny)</option>
+                    <option value="gong_dpo">Gong DPO Ostrava</option>
+                    <option value="gong_iniss">Gong INISS</option>
+                    <option value="none">-- Bez gongu --</option>
+                </select>
+            </div>
+            <div class="slot">
+                <span class="slot-title">2. Úvodní fráze:</span>
+                <select id="slot_intro">
+                    <option value="pristi">Příští zastávka:</option>
+                    <option value="linka">Linka...</option>
+                    <option value="veze">Tento spoj pokračuje jako linka...</option>
+                    <option value="none">-- Nic --</option>
+                </select>
+            </div>
+            <div class="slot">
+                <span class="slot-title">3. Název Zastávky:</span>
+                <select id="slot_stop">
+                    <option value="bohumin_zel">Bohumín, Železniční stanice</option>
+                    <option value="bohumin_dr">Bohumín, Drátovny</option>
+                    <option value="milostovice">Milostovice</option>
+                    <option value="hlucin_an">Hlučín, Autobusové nádraží</option>
+                </select>
+            </div>
+            <div class="slot">
+                <span class="slot-title">4. Dodatek / Přestup:</span>
+                <select id="slot_outro">
+                    <option value="znameni">Zastávka na znamení</option>
+                    <option value="prestup_vlak">Možnost přestupu na železniční dopravu</option>
+                    <option value="konecna">Konečná zastávka, prosíme vystupte</option>
+                    <option value="none">-- Nic --</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- STAV / PLAYLIST -->
+    <div class="section">
+        <div class="section-title">Seznam stopy k přehrání:</div>
+        <div class="playlist" id="playlistBox">Příprava k přehrání...</div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-play" onclick="playSequence()">▶️ Přehrát Hlášení</button>
+        <button class="btn-export" onclick="exportSequence()">💾 Stáhnout MP3 / WAV</button>
+    </div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let loadedAudioFiles = {}; // Uložené nahrané soubory
+
+    // Načtení nahraných souborů z počítače
+    function handleFileUpload(e) {
+        const files = e.target.files;
+        if (!files.length) return;
+
+        const stopSelect = document.getElementById('slot_stop');
+        stopSelect.innerHTML = '';
+
+        Array.from(files).forEach(file => {
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                audioCtx.decodeAudioData(evt.target.result, function(buffer) {
+                    const cleanName = file.name.replace(/\.[^/.]+$/, "");
+                    loadedAudioFiles[cleanName] = buffer;
+                    
+                    // Přidat do výběru
+                    const opt = document.createElement('option');
+                    opt.value = cleanName;
+                    opt.innerText = cleanName;
+                    stopSelect.appendChild(opt);
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        alert(`Načteno ${files.length} vlastních zvukových souborů.`);
+        updatePlaylistView();
+    }
+
+    // Generátor reálných syntezovaných gongů podle měst
+    function createGongBuffer(type) {
+        const sampleRate = audioCtx.sampleRate;
+        let duration = 1.0;
+        if (type === 'gong_dpo') duration = 0.8;
+        const buffer = audioCtx.createBuffer(1, sampleRate * duration, sampleRate);
+        const data = buffer.getChannelData(0);
+
+        // Vytvoření frekvenčního gongu
+        const freqs = type === 'gong_opava' ? [660, 880] : (type === 'gong_dpo' ? [523, 659, 783] : [440, 554, 659]);
+        const stepTime = duration / freqs.length;
+
+        for (let i = 0; i < buffer.length; i++) {
+            const t = i / sampleRate;
+            const stepIdx = Math.min(Math.floor(t / stepTime), freqs.length - 1);
+            const freq = freqs[stepIdx];
+            const localT = t % stepTime;
+            // Sinusoida s dozvukem
+            data[i] = Math.sin(2 * Math.PI * freq * t) * Math.exp(-3 * localT);
+        }
+        return buffer;
+    }
+
+    // Získat seznam vybraných zvukových částí
+    function getSelectedSequence() {
+        return [
+            { id: document.getElementById('slot_chime').value, type: 'chime' },
+            { id: document.getElementById('slot_intro').value, type: 'text' },
+            { id: document.getElementById('slot_stop').value, type: 'stop' },
+            { id: document.getElementById('slot_outro').value, type: 'text' }
+        ].filter(item => item.id !== 'none');
+    }
+
+    function updatePlaylistView() {
+        const seq = getSelectedSequence();
+        const box = document.getElementById('playlistBox');
+        box.innerHTML = seq.map((s, i) => `[${i+1}] ${s.id}`).join('<br>') || 'Prázdná sekvence';
+    }
+
+    document.querySelectorAll('select').forEach(s => s.addEventListener('change', updatePlaylistView));
+    updatePlaylistView();
+
+    // Přehrání poskládané sekvence
+    async function playSequence() {
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        const seq = getSelectedSequence();
+
+        let delay = 0;
+        seq.forEach(item => {
+            let buffer = null;
+
+            if (item.type === 'chime') {
+                buffer = createGongBuffer(item.id);
+            } else if (loadedAudioFiles[item.id]) {
+                buffer = loadedAudioFiles[item.id];
+            }
+
+            if (buffer) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = buffer;
+                src.connect(audioCtx.destination);
+                src.start(audioCtx.currentTime + delay);
+                delay += buffer.duration + 0.1; // Malá pauza mezi slovy
+            }
+        });
+    }
+
+    // Export sekvence do WAV souboru
+    async function exportSequence() {
+        const seq = getSelectedSequence();
+        if (!seq.length) return alert('Sekvence je prázdná!');
+
+        // Spočítat celkovou délku
+        let totalDuration = 0;
+        const buffers = seq.map(item => {
+            let buf = item.type === 'chime' ? createGongBuffer(item.id) : loadedAudioFiles[item.id];
+            if (buf) totalDuration += buf.duration + 0.1;
+            return buf;
+        }).filter(Boolean);
+
+        if (!buffers.length) return alert('Pro export nahrajte vlastní MP3 soubory zastávek nebo vyberte gong.');
+
+        // Renderování do offline kontextu
+        const offlineCtx = new OfflineAudioContext(1, audioCtx.sampleRate * totalDuration, audioCtx.sampleRate);
+        let currentTime = 0;
+
+        buffers.forEach(buf => {
+            const src = offlineCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(offlineCtx.destination);
+            src.start(currentTime);
+            currentTime += buf.duration + 0.1;
+        });
+
+        const renderedBuffer = await offlineCtx.startRendering();
+        const wavBlob = bufferToWav(renderedBuffer);
+        
+        const url = URL.createObjectURL(wavBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hlaseni_${Date.now()}.wav`;
+        a.click();
+    }
+
+    // Pomocná funkce pro konverzi Audia na WAV
+    function bufferToWav(abuffer) {
+        let numOfChan = abuffer.numberOfChannels,
+            length = abuffer.length * numOfChan * 2 + 44,
+            out = new DataView(new ArrayBuffer(length)),
+            channels = [], i, sample, offset = 0, pos = 0;
+
+        function setUint16(data) { out.setUint16(pos, data, true); pos += 2; }
+        function setUint32(data) { out.setUint32(pos, data, true); pos += 4; }
+
+        setUint32(0x46464952); setUint32(length - 8); setUint32(0x45564157);
+        setUint32(0x20746d66); setUint32(16); setUint16(1); setUint16(numOfChan);
+        setUint32(abuffer.sampleRate); setUint32(abuffer.sampleRate * 2 * numOfChan);
+        setUint16(numOfChan * 2); setUint16(16); setUint32(0x61746164); setUint32(length - pos - 4);
+
+        for (i = 0; i < abuffer.numberOfChannels; i++) channels.push(abuffer.getChannelData(i));
+
+        while (offset < abuffer.length) {
+            for (i = 0; i < numOfChan; i++) {
+                sample = Math.max(-1, Math.min(1, channels[i][offset]));
+                sample = (0.5 + sample < 0 ? sample * 32768 : sample * 32767) | 0;
+                out.setInt16(pos, sample, true); pos += 2;
+            }
+            offset++;
+        }
+        return new Blob([out], { type: "audio/wav" });
+    }
+</script>
+</body>
+</html>
